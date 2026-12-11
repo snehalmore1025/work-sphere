@@ -1,0 +1,30 @@
+﻿
+@model WorkSphere.Web.Models.Person
+
+@{
+    ViewData["Title"] = "Delete Person";
+}
+
+<div class="container mt-4">
+    <h2>Delete @Model.PersonType</h2>
+
+    <div class="alert alert-warning mt-3">
+        Are you sure you want to delete this record? This action cannot be undone.
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <p><strong>ID:</strong> @Model.PersonId</p>
+            <p><strong>Name:</strong> @Model.FirstName @Model.LastName</p>
+            <p><strong>Email:</strong> @Model.Email</p>
+            <p><strong>Type:</strong> @Model.PersonType</p>
+        </div>
+    </div>
+
+    <form asp-action="Delete" asp-route-id="@Model.PersonId" method="post">
+        @Html.AntiForgeryToken()
+
+        <button type="submit" class="btn btn-danger">Confirm Delete</button>
+        <a asp-action="Index" asp-route-type="@Model.PersonType" class="btn btn-secondary">Cancel</a>
+    </form>
+</div>

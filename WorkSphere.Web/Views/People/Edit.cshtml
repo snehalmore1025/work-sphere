@@ -1,0 +1,75 @@
+﻿
+@model WorkSphere.Web.Models.Person
+
+@{
+    ViewData["Title"] = "Edit Person";
+}
+
+<div class="container mt-4">
+    <h2>Edit @Model.PersonType</h2>
+    <p class="text-muted">Update the record details.</p>
+
+    <form asp-action="Edit" asp-route-id="@Model.PersonId" method="post">
+        @Html.AntiForgeryToken()
+
+        <input asp-for="PersonId" type="hidden" />
+        <input asp-for="PersonType" type="hidden" />
+
+        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label asp-for="FirstName" class="form-label">First Name</label>
+                <input asp-for="FirstName" class="form-control" />
+                <span asp-validation-for="FirstName" class="text-danger"></span>
+            </div>
+
+            <div class="col-md-6 mb-3">
+                <label asp-for="LastName" class="form-label">Last Name</label>
+                <input asp-for="LastName" class="form-control" />
+                <span asp-validation-for="LastName" class="text-danger"></span>
+            </div>
+
+            <div class="col-md-6 mb-3">
+                <label asp-for="Email" class="form-label">Email</label>
+                <input asp-for="Email" type="email" class="form-control" />
+                <span asp-validation-for="Email" class="text-danger"></span>
+            </div>
+
+            <div class="col-md-6 mb-3">
+                <label asp-for="Phone" class="form-label">Phone</label>
+                <input asp-for="Phone" class="form-control" />
+            </div>
+
+            <div class="col-md-6 mb-3">
+                <label asp-for="DepartmentId" class="form-label">Department</label>
+                <select asp-for="DepartmentId" asp-items="ViewBag.Departments" class="form-select"></select>
+            </div>
+
+            <div class="col-md-6 mb-3">
+                <label asp-for="JobTitle" class="form-label">Job Title</label>
+                <input asp-for="JobTitle" class="form-control" />
+            </div>
+
+            @if (Model.PersonType == "Intern")
+            {
+                <div class="col-md-6 mb-3">
+                    <label asp-for="College" class="form-label">College</label>
+                    <input asp-for="College" class="form-control" />
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label asp-for="InternshipEndDate" class="form-label">Internship End Date</label>
+                    <input asp-for="InternshipEndDate" type="date" class="form-control" />
+                </div>
+            }
+        </div>
+
+        <button type="submit" class="btn btn-primary">Update Record</button>
+        <a asp-action="Index" asp-route-type="@Model.PersonType" class="btn btn-secondary">Cancel</a>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

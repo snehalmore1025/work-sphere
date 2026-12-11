@@ -1,25 +1,44 @@
+
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using System.Diagnostics;
 using WorkSphere.Web.Models;
 
 namespace WorkSphere.Web.Controllers
 {
+    [Authorize]
     public class HomeController : Controller
     {
-        public IActionResult Index()
+        private readonly UserManager<ApplicationUser> _userManager;
+
+        public HomeController(UserManager<ApplicationUser> userManager)
         {
-            return View();
+            _userManager = userManager;
         }
 
-        public IActionResult Privacy()
+        public async Task<IActionResult> Index()
         {
-            return View();
-        }
+            var user = await _userManager.GetUserAsync(User);
 
-        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-        public IActionResult Error()
-        {
-            return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+            if (user == null)
+            {
+                return Challenge();
+            }
+
+            var roles = await _userManager.GetRolesAsync(user);
+
+            ViewBag.DisplayName = string.IsNullOrWhiteSpace(user.FullName)
+                ? user.Email
+                : user.FullName;
+
+            ViewBag.Email = user.Email;
+            ViewBag.Role = roles.FirstOrDefault() ?? "Role not assigned";
+
+            ViewBag.IsAdmin = roles.Contains("Admin");
+            ViewBag.IsHR = roles.Contains("HR");
+            ViewBag.IsViewer = roles.Contains("Viewer");
+
+            return View();
         }
     }
 }

@@ -1,0 +1,72 @@
+﻿
+@model IEnumerable<WorkSphere.Web.Models.Person>
+
+@{
+    ViewData["Title"] = "People Management";
+    var personType = ViewBag.PersonType as string ?? "Employee";
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>@personType Management</h2>
+            <p class="text-muted">Manage employee and intern records.</p>
+        </div>
+        <a asp-action="Create" asp-route-type="@personType" class="btn btn-primary">
+            + Add @personType
+        </a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+
+    <div class="mb-3">
+        <a asp-action="Index" asp-route-type="Employee" class="btn btn-outline-primary">Employees</a>
+        <a asp-action="Index" asp-route-type="Intern" class="btn btn-outline-primary">Interns</a>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Phone</th>
+                    <th>Department ID</th>
+                    <th>Job Title</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Any())
+                {
+                    @foreach (var person in Model)
+                    {
+                        <tr>
+                            <td>@person.PersonId</td>
+                            <td>@person.FirstName @person.LastName</td>
+                            <td>@person.Email</td>
+                            <td>@person.Phone</td>
+                            <td>@person.DepartmentId</td>
+                            <td>@person.JobTitle</td>
+                            <td>
+                                <a asp-action="Details" asp-route-id="@person.PersonId" class="btn btn-sm btn-info">View</a>
+                                <a asp-action="Edit" asp-route-id="@person.PersonId" class="btn btn-sm btn-warning">Edit</a>
+                                <a asp-action="Delete" asp-route-id="@person.PersonId" class="btn btn-sm btn-danger">Delete</a>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="7" class="text-center text-muted">No @personType records found.</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

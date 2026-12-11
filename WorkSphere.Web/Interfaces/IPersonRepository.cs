@@ -6,7 +6,7 @@ namespace WorkSphere.Web.Interfaces
     public interface IPersonRepository
     {
         Task<IEnumerable<Person>> GetAllAsync();
-
+        Task<IEnumerable<Person>> GetByHRAsync(string hrUserId);
         Task<Person?> GetByIdAsync(int personId);
 
         Task AddAsync(Person person);

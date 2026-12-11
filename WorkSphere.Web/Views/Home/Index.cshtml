@@ -1,8 +1,201 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+﻿
+@{
+    ViewData["Title"] = "Dashboard";
+
+    string role = ViewBag.Role ?? "Role not assigned";
+    bool isAdmin = ViewBag.IsAdmin == true;
+    bool isHR = ViewBag.IsHR == true;
+    bool isViewer = ViewBag.IsViewer == true;
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="dashboard-header">
+    <div>
+        <h2>Dashboard</h2>
+        <p>Welcome to your WorkSphere workspace.</p>
+    </div>
+    <span class="role-badge">@role</span>
 </div>
+
+<div class="welcome-panel">
+    <div>
+        <span class="section-caption">SIGNED IN AS</span>
+        <h3>@ViewBag.DisplayName</h3>
+        <p>@ViewBag.Email</p>
+    </div>
+
+    <div class="account-status">
+        <span class="status-dot"></span>
+        Authenticated
+    </div>
+</div>
+
+<h5 class="section-title">Account Overview</h5>
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <div class="info-card">
+            <span class="card-label">ACCOUNT STATUS</span>
+            <h4>Active</h4>
+            <p>Successfully authenticated.</p>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="info-card">
+            <span class="card-label">ASSIGNED ROLE</span>
+            <h4>@role</h4>
+            <p>Your role determines your permissions.</p>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="info-card">
+            <span class="card-label">AUTHENTICATION</span>
+            <h4>Identity</h4>
+            <p>ASP.NET Core Identity enabled.</p>
+        </div>
+    </div>
+</div>
+
+<h5 class="section-title">Available Features</h5>
+
+<div class="workspace-panel">
+
+    @if (isAdmin)
+    {
+        <div class="workspace-item">
+            <div>
+                <strong>Employee Management</strong>
+                <p>View, add, update and delete employee records.</p>
+            </div>
+            <a asp-controller="People"
+               asp-action="Index"
+               asp-route-type="Employee"
+               class="btn btn-primary btn-sm">
+                Manage Employees
+            </a>
+        </div>
+
+        <div class="workspace-item">
+            <div>
+                <strong>Intern Management</strong>
+                <p>Manage intern records and internship information.</p>
+            </div>
+            <a asp-controller="People"
+               asp-action="Index"
+               asp-route-type="Intern"
+               class="btn btn-primary btn-sm">
+                Manage Interns
+            </a>
+        </div>
+
+        <div class="workspace-item">
+            <div>
+                <strong>User and Role Management</strong>
+                <p>Manage application users and their permissions.</p>
+            </div>
+            <span class="permission-badge">Full access</span>
+        </div>
+
+        <div class="workspace-item">
+            <div>
+                <strong>Department Management</strong>
+                <p>Manage organizational departments.</p>
+            </div>
+            <span class="permission-badge">Full access</span>
+        </div>
+
+        <div class="workspace-item">
+            <div>
+                <strong>Resume and Audit Management</strong>
+                <p>Manage resumes and review audit records.</p>
+            </div>
+            <span class="permission-badge">Full access</span>
+        </div>
+    }
+    else if (isHR)
+    {
+        <div class="workspace-item">
+            <div>
+                <strong>Employee Management</strong>
+                <p>Manage permitted employee records.</p>
+            </div>
+            <a asp-controller="People"
+               asp-action="Index"
+               asp-route-type="Employee"
+               class="btn btn-primary btn-sm">
+                View Employees
+            </a>
+        </div>
+
+        <div class="workspace-item">
+            <div>
+                <strong>Intern Management</strong>
+                <p>Manage permitted intern records.</p>
+            </div>
+            <a asp-controller="People"
+               asp-action="Index"
+               asp-route-type="Intern"
+               class="btn btn-primary btn-sm">
+                View Interns
+            </a>
+        </div>
+
+        <div class="workspace-item">
+            <div>
+                <strong>Administration</strong>
+                <p>User, role, department and audit management.</p>
+            </div>
+            <span class="restricted-badge">Restricted</span>
+        </div>
+    }
+    else if (isViewer)
+    {
+        <div class="workspace-item">
+            <div>
+                <strong>Employee Records</strong>
+                <p>View permitted employee records.</p>
+            </div>
+            <a asp-controller="People"
+               asp-action="Index"
+               asp-route-type="Employee"
+               class="btn btn-primary btn-sm">
+                View Employees
+            </a>
+        </div>
+
+        <div class="workspace-item">
+            <div>
+                <strong>Intern Records</strong>
+                <p>View permitted intern records.</p>
+            </div>
+            <a asp-controller="People"
+               asp-action="Index"
+               asp-route-type="Intern"
+               class="btn btn-primary btn-sm">
+                View Interns
+            </a>
+        </div>
+
+        <div class="workspace-item">
+            <div>
+                <strong>Record Modification</strong>
+                <p>Adding, editing and deleting records are restricted.</p>
+            </div>
+            <span class="restricted-badge">Read only</span>
+        </div>
+    }
+    else
+    {
+        <div class="workspace-item">
+            <div>
+                <strong>No application role assigned</strong>
+                <p>Contact the administrator to receive an application role.</p>
+            </div>
+            <span class="restricted-badge">Pending</span>
+        </div>
+    }
+
+</div>
+
+
