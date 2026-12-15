@@ -10,11 +10,14 @@ namespace WorkSphere.Web.Controllers
     public class AccountController : Controller
     {
         private readonly SignInManager<ApplicationUser> _signInManager;
+        private readonly UserManager<ApplicationUser> _userManager;
 
         public AccountController(
-            SignInManager<ApplicationUser> signInManager)
+            SignInManager<ApplicationUser> signInManager,
+            UserManager<ApplicationUser> userManager)
         {
             _signInManager = signInManager;
+            _userManager = userManager;
         }
 
         [AllowAnonymous]
@@ -35,8 +38,18 @@ namespace WorkSphere.Web.Controllers
             if (!ModelState.IsValid)
                 return View(model);
 
+            var user = await _userManager.FindByEmailAsync(model.Email);
+
+            if (user == null || string.IsNullOrWhiteSpace(user.UserName))
+            {
+                ModelState.AddModelError(
+                    string.Empty, "Invalid email or password.");
+
+                return View(model);
+            }
+
             var result = await _signInManager.PasswordSignInAsync(
-                model.Email,
+                user.UserName,
                 model.Password,
                 model.RememberMe,
                 lockoutOnFailure: true);
@@ -45,7 +58,9 @@ namespace WorkSphere.Web.Controllers
             {
                 if (!string.IsNullOrEmpty(returnUrl) &&
                     Url.IsLocalUrl(returnUrl))
+                {
                     return Redirect(returnUrl);
+                }
 
                 return RedirectToAction("Index", "Home");
             }

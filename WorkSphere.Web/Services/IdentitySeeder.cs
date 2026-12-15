@@ -1,6 +1,5 @@
 ﻿
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Configuration;
 using WorkSphere.Web.Models;
 
 namespace WorkSphere.Web.Services
@@ -11,16 +10,18 @@ namespace WorkSphere.Web.Services
             IServiceProvider serviceProvider,
             IConfiguration configuration)
         {
+            using var scope = serviceProvider.CreateScope();
+
             var roleManager =
-                serviceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+                scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
 
             var userManager =
-                serviceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+                scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
 
-            // 1. Create application roles
             string[] roles = { "Admin", "HR", "Viewer" };
 
-            foreach (var role in roles)
+            // Create roles only when they do not exist.
+            foreach (string role in roles)
             {
                 if (!await roleManager.RoleExistsAsync(role))
                 {
@@ -29,141 +30,35 @@ namespace WorkSphere.Web.Services
 
                     if (!result.Succeeded)
                     {
-                        throw new Exception(
-                            "Role creation failed: " +
+                        throw new InvalidOperationException(
+                            $"Could not create role {role}: " +
                             string.Join(", ",
                                 result.Errors.Select(e => e.Description)));
                     }
                 }
             }
 
-            // 2. Create or process Admin
-            await CreateUserAsync(
+            // Process configured initial accounts.
+            await CreateUserIfMissingAsync(
                 userManager, configuration, "Admin", "Admin");
 
-            // 3. Update the EXISTING HR1 account
-            // Old username/email identifies the existing database account.
-            await UpdateExistingHRAsync(
-                userManager,
-                configuration);
+            await CreateUserIfMissingAsync(
+                userManager, configuration, "HR", "HR");
 
-            // 4. Create or process HR2
-            await CreateUserAsync(
+            await CreateUserIfMissingAsync(
                 userManager, configuration, "HR2", "HR");
 
-            // 5. Create or process Viewer
-            await CreateUserAsync(
+            await CreateUserIfMissingAsync(
                 userManager, configuration, "Viewer", "Viewer");
         }
 
-        // TEMPORARY METHOD: Update existing HR1 credentials
-        private static async Task UpdateExistingHRAsync(
-            UserManager<ApplicationUser> userManager,
-            IConfiguration configuration)
-        {
-            // Find the existing account using its OLD username.
-            var user =
-                await userManager.FindByNameAsync("hr1@worksphere.local");
-
-            if (user == null)
-            {
-                throw new Exception(
-                    "Existing HR account was not found. " +
-                    "No new HR account was created.");
-            }
-
-            string section = "DemoUsers:HR";
-
-            string newEmail =
-                configuration[$"{section}:Email"] ?? "";
-
-            string newUserName =
-                configuration[$"{section}:UserName"] ?? "";
-
-            string newPassword =
-                configuration[$"{section}:Password"] ?? "";
-
-            if (string.IsNullOrWhiteSpace(newEmail) ||
-                string.IsNullOrWhiteSpace(newUserName) ||
-                string.IsNullOrWhiteSpace(newPassword))
-            {
-                throw new Exception(
-                    "HR1 email, username or password is missing in User Secrets.");
-            }
-
-            // Update email
-            var emailResult =
-                await userManager.SetEmailAsync(user, newEmail);
-
-            if (!emailResult.Succeeded)
-            {
-                throw new Exception(
-                    "HR1 email update failed: " +
-                    string.Join(", ",
-                        emailResult.Errors.Select(e => e.Description)));
-            }
-
-            // Update username
-            var usernameResult =
-                await userManager.SetUserNameAsync(user, newUserName);
-
-            if (!usernameResult.Succeeded)
-            {
-                throw new Exception(
-                    "HR1 username update failed: " +
-                    string.Join(", ",
-                        usernameResult.Errors.Select(e => e.Description)));
-            }
-
-            // Reset password using ASP.NET Core Identity
-            var resetToken =
-                await userManager.GeneratePasswordResetTokenAsync(user);
-
-            var passwordResult =
-                await userManager.ResetPasswordAsync(
-                    user,
-                    resetToken,
-                    newPassword);
-
-            if (!passwordResult.Succeeded)
-            {
-                throw new Exception(
-                    "HR1 password update failed: " +
-                    string.Join(", ",
-                        passwordResult.Errors.Select(e => e.Description)));
-            }
-
-            // Unlock account for testing
-            await userManager.SetLockoutEndDateAsync(user, null);
-            await userManager.ResetAccessFailedCountAsync(user);
-            await userManager.SetLockoutEnabledAsync(user, false);
-
-            // Ensure HR role remains assigned
-            if (!await userManager.IsInRoleAsync(user, "HR"))
-            {
-                var roleResult =
-                    await userManager.AddToRoleAsync(user, "HR");
-
-                if (!roleResult.Succeeded)
-                {
-                    throw new Exception(
-                        "HR role assignment failed: " +
-                        string.Join(", ",
-                            roleResult.Errors.Select(e => e.Description)));
-                }
-            }
-
-            Console.WriteLine(
-                "Existing HR1 credentials updated successfully.");
-        }
-
-        private static async Task CreateUserAsync(
+        private static async Task CreateUserIfMissingAsync(
             UserManager<ApplicationUser> userManager,
             IConfiguration configuration,
-            string configSection,
-            string assignedRole)
+            string sectionName,
+            string roleName)
         {
-            string section = $"DemoUsers:{configSection}";
+            string section = $"DemoUsers:{sectionName}";
 
             string fullName =
                 configuration[$"{section}:FullName"] ?? "";
@@ -177,17 +72,15 @@ namespace WorkSphere.Web.Services
             string password =
                 configuration[$"{section}:Password"] ?? "";
 
-            if (string.IsNullOrWhiteSpace(fullName) ||
-                string.IsNullOrWhiteSpace(userName) ||
+            if (string.IsNullOrWhiteSpace(userName) ||
                 string.IsNullOrWhiteSpace(email) ||
                 string.IsNullOrWhiteSpace(password))
             {
                 throw new InvalidOperationException(
-                    $"Missing configuration for {configSection}.");
+                    $"Missing configuration for {sectionName}.");
             }
 
-            var user =
-                await userManager.FindByNameAsync(userName);
+            var user = await userManager.FindByNameAsync(userName);
 
             if (user == null)
             {
@@ -195,7 +88,9 @@ namespace WorkSphere.Web.Services
                 {
                     UserName = userName,
                     Email = email,
-                    FullName = fullName,
+                    FullName = string.IsNullOrWhiteSpace(fullName)
+                        ? userName
+                        : fullName,
                     EmailConfirmed = true
                 };
 
@@ -205,16 +100,19 @@ namespace WorkSphere.Web.Services
                 if (!createResult.Succeeded)
                 {
                     throw new InvalidOperationException(
-                        $"Creation failed for {userName}: " +
+                        $"User creation failed for {userName}: " +
                         string.Join(", ",
                             createResult.Errors.Select(e => e.Description)));
                 }
             }
 
-            if (!await userManager.IsInRoleAsync(user, assignedRole))
+            // Never reset an existing user's password here.
+            // Never disable lockout or reset failed login attempts here.
+
+            if (!await userManager.IsInRoleAsync(user, roleName))
             {
                 var roleResult =
-                    await userManager.AddToRoleAsync(user, assignedRole);
+                    await userManager.AddToRoleAsync(user, roleName);
 
                 if (!roleResult.Succeeded)
                 {
@@ -224,9 +122,6 @@ namespace WorkSphere.Web.Services
                             roleResult.Errors.Select(e => e.Description)));
                 }
             }
-
-            Console.WriteLine(
-                $"User processed: {userName}, Role: {assignedRole}");
         }
     }
 }

@@ -1,10 +1,11 @@
-﻿
+﻿using WorkSphere.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using WorkSphere.Web.Interfaces;
 using WorkSphere.Web.Models;
 using WorkSphere.Web.Services;
+using System.Security.Claims;
 
 namespace WorkSphere.Web.Controllers
 {
@@ -26,6 +27,52 @@ namespace WorkSphere.Web.Controllers
 
         // ADMIN, HR AND VIEWER: View employee/intern records
         [Authorize(Roles = "Admin,HR,Viewer")]
+
+        // ADMIN, HR AND VIEWER: Display employee/intern records
+        [Authorize(Roles = "Admin,HR,Viewer")]
+        [HttpGet]
+        public async Task<IActionResult> Index(string type = "Employee")
+        {
+            if (!IsValidPersonType(type))
+                return BadRequest();
+
+            type = type.Trim();
+
+            IEnumerable<Person> people;
+
+            if (User.IsInRole("Admin") || User.IsInRole("Viewer"))
+            {
+                // Admin and Viewer can retrieve all records.
+                people = await _personRepository.GetAllAsync();
+            }
+            else if (User.IsInRole("HR"))
+            {
+                // HR can retrieve only assigned records.
+                string? hrUserId = User.FindFirstValue(
+                    ClaimTypes.NameIdentifier);
+
+                if (string.IsNullOrWhiteSpace(hrUserId))
+                    return Forbid();
+
+                people = await _personRepository.GetByHRAsync(hrUserId);
+            }
+            else
+            {
+                return Forbid();
+            }
+
+            // Filter employees and interns using PersonType.
+            var filteredPeople = people
+                .Where(p => string.Equals(
+                    p.PersonType,
+                    type,
+                    StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            ViewBag.PersonType = type;
+
+            return View(filteredPeople);
+        }
 
 
         // ADMIN, HR AND VIEWER: View individual record
@@ -165,6 +212,29 @@ namespace WorkSphere.Web.Controllers
 
             return View(person);
         }
+
+
+        private async Task<bool> CanAccessPersonAsync(Person person)
+        {
+            if (User.IsInRole("Admin") || User.IsInRole("Viewer"))
+                return true;
+
+            if (!User.IsInRole("HR"))
+                return false;
+
+            string? hrUserId = User.FindFirstValue(
+                ClaimTypes.NameIdentifier);
+
+            if (string.IsNullOrWhiteSpace(hrUserId))
+                return false;
+
+            var assignedPeople =
+                await _personRepository.GetByHRAsync(hrUserId);
+
+            return assignedPeople.Any(
+                p => p.PersonId == person.PersonId);
+        }
+
 
         // ADMIN ONLY: Delete record
         [Authorize(Roles = "Admin")]

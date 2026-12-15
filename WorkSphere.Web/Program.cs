@@ -1,86 +1,139 @@
 
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
+using WorkSphere.Infrastructure.Identity;
 using WorkSphere.Web.Data;
 using WorkSphere.Web.Interfaces;
 using WorkSphere.Web.Models;
 using WorkSphere.Web.Repositories;
 using WorkSphere.Web.Services;
+using WorkSphere.Web.Stores.Identity;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
-// MVC + global anti-forgery validation
+// =====================================================
+// 1. MVC CONFIGURATION
+// =====================================================
+
 builder.Services.AddControllersWithViews(options =>
 {
-    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+    // Apply anti-forgery validation to unsafe HTTP methods.
+    options.Filters.Add(
+        new AutoValidateAntiforgeryTokenAttribute());
 });
 
-// Identity database
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(
-        builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddScoped<DapperContext>();
+// =====================================================
+// 2. ASP.NET CORE IDENTITY CONFIGURATION
+// =====================================================
 
-// Identity configuration
-builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
-{
-    // Password policy
-    options.Password.RequiredLength = 8;
-    options.Password.RequireDigit = true;
-    options.Password.RequireUppercase = true;
-    options.Password.RequireLowercase = true;
-    options.Password.RequireNonAlphanumeric = true;
+builder.Services
+    .AddIdentity<ApplicationUser, IdentityRole>(options =>
+    {
+        // Password security
+        options.Password.RequiredLength = 8;
+        options.Password.RequireDigit = true;
+        options.Password.RequireUppercase = true;
+        options.Password.RequireLowercase = true;
+        options.Password.RequireNonAlphanumeric = true;
 
-    // Account protection
-    options.Lockout.MaxFailedAccessAttempts = 5;
-    options.Lockout.DefaultLockoutTimeSpan =
-        TimeSpan.FromMinutes(15);
-    options.Lockout.AllowedForNewUsers = false;
+        // Account lockout
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan =
+            TimeSpan.FromMinutes(15);
 
-    // User settings
-    options.User.RequireUniqueEmail = true;
-})
-.AddEntityFrameworkStores<ApplicationDbContext>()
-.AddDefaultTokenProviders();
+        options.Lockout.AllowedForNewUsers = true;
 
-// Authentication cookie settings
+        // User configuration
+        options.User.RequireUniqueEmail = true;
+    })
+
+    // Dapper-backed Identity persistence
+    .AddUserStore<DapperUserStore>()
+    .AddRoleStore<DapperRoleStore>()
+
+    // Identity token providers
+    .AddDefaultTokenProviders();
+
+
+// =====================================================
+// 3. AUTHENTICATION COOKIE CONFIGURATION
+// =====================================================
+
 builder.Services.ConfigureApplicationCookie(options =>
 {
+    options.Cookie.Name = "WorkSphere.Auth";
     options.Cookie.HttpOnly = true;
-    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+
+    options.Cookie.SecurePolicy =
+        CookieSecurePolicy.Always;
+
     options.Cookie.SameSite = SameSiteMode.Lax;
 
-    options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
+    options.ExpireTimeSpan =
+        TimeSpan.FromMinutes(30);
+
     options.SlidingExpiration = true;
 
     options.LoginPath = "/Account/Login";
-    options.AccessDeniedPath = "/Account/AccessDenied";
+
+    options.AccessDeniedPath =
+        "/Account/AccessDenied";
 });
 
-// Dapper repository registration
+
+// =====================================================
+// 4. DAPPER DATABASE CONFIGURATION
+// =====================================================
+
+// Dapper repository for ASP.NET Core Identity
+builder.Services.AddScoped<IdentityDbRepository>();
+
+// Existing business database connection factory
 builder.Services.AddScoped<DbConnectionFactory>();
+
+// Existing business repositories
 builder.Services.AddScoped<IPersonRepository, PersonRepository>();
 
-// Audit logging service
+
+// =====================================================
+// 5. APPLICATION SERVICES
+// =====================================================
+
 builder.Services.AddScoped<AuditLogService>();
+
+
+// =====================================================
+// 6. BUILD APPLICATION
+// =====================================================
 
 var app = builder.Build();
 
-// Production security configuration
+
+// =====================================================
+// 7. ERROR HANDLING AND HTTPS
+// =====================================================
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
 }
 
-// HTTPS
 app.UseHttpsRedirection();
 
-// Security response headers
+
+// =====================================================
+// 8. SECURITY RESPONSE HEADERS
+// =====================================================
+
 app.Use(async (context, next) =>
 {
-    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["X-Content-Type-Options"] =
+        "nosniff";
 
-    context.Response.Headers["X-Frame-Options"] = "DENY";
+    context.Response.Headers["X-Frame-Options"] =
+        "DENY";
 
     context.Response.Headers["Referrer-Policy"] =
         "strict-origin-when-cross-origin";
@@ -91,23 +144,46 @@ app.Use(async (context, next) =>
     await next();
 });
 
+
+// =====================================================
+// 9. STATIC FILES AND ROUTING
+// =====================================================
+
 app.UseStaticFiles();
 
 app.UseRouting();
 
-// Authentication must run before authorization
+
+// =====================================================
+// 10. AUTHENTICATION AND AUTHORIZATION
+// =====================================================
+
+// Authentication must run before authorization.
 app.UseAuthentication();
+
 app.UseAuthorization();
 
-// Seed roles and initial Admin account
-using (var scope = app.Services.CreateScope())
-{
-    await IdentitySeeder.SeedAsync(scope.ServiceProvider, app.Configuration);
-}
 
-// Default MVC route
+// =====================================================
+// 11. INITIAL IDENTITY SEEDING
+// =====================================================
+
+await IdentitySeeder.SeedAsync(
+    app.Services,
+    app.Configuration);
+
+
+// =====================================================
+// 12. DEFAULT MVC ROUTE
+// =====================================================
+
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
+
+
+// =====================================================
+// 13. RUN APPLICATION
+// =====================================================
 
 app.Run();

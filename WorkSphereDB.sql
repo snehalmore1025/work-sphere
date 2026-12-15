@@ -951,3 +951,588 @@ SELECT
     DepartmentId
 FROM dbo.Persons
 ORDER BY PersonType, PersonId;
+
+USE WorkSphereDB;
+GO
+
+SELECT
+    TABLE_NAME,
+    COLUMN_NAME,
+    DATA_TYPE,
+    CHARACTER_MAXIMUM_LENGTH,
+    IS_NULLABLE
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE TABLE_NAME IN
+(
+    'AspNetUsers',
+    'AspNetRoles',
+    'AspNetUserRoles',
+    'AspNetUserClaims',
+    'AspNetUserLogins',
+    'AspNetUserTokens',
+    'AspNetRoleClaims'
+)
+ORDER BY TABLE_NAME, ORDINAL_POSITION;
+
+
+USE WorkSphereDB;
+GO
+
+/* ==========================================
+   1. USER OPERATIONS
+   ========================================== */
+
+CREATE OR ALTER PROCEDURE dbo.usp_Identity_User_GetById
+    @Id NVARCHAR(450)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT *
+    FROM dbo.AspNetUsers
+    WHERE Id = @Id;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Identity_User_GetByNormalizedUserName
+    @NormalizedUserName NVARCHAR(256)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT *
+    FROM dbo.AspNetUsers
+    WHERE NormalizedUserName = @NormalizedUserName;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Identity_User_GetByNormalizedEmail
+    @NormalizedEmail NVARCHAR(256)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT *
+    FROM dbo.AspNetUsers
+    WHERE NormalizedEmail = @NormalizedEmail;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Identity_User_Insert
+    @Id NVARCHAR(450),
+    @UserName NVARCHAR(256),
+    @NormalizedUserName NVARCHAR(256),
+    @Email NVARCHAR(256),
+    @NormalizedEmail NVARCHAR(256),
+    @EmailConfirmed BIT,
+    @PasswordHash NVARCHAR(MAX),
+    @SecurityStamp NVARCHAR(MAX),
+    @ConcurrencyStamp NVARCHAR(MAX),
+    @FullName NVARCHAR(MAX)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    INSERT INTO dbo.AspNetUsers
+    (
+        Id, UserName, NormalizedUserName,
+        Email, NormalizedEmail, EmailConfirmed,
+        PasswordHash, SecurityStamp, ConcurrencyStamp,
+        FullName, PhoneNumberConfirmed, TwoFactorEnabled,
+        LockoutEnabled, AccessFailedCount
+    )
+    VALUES
+    (
+        @Id, @UserName, @NormalizedUserName,
+        @Email, @NormalizedEmail, @EmailConfirmed,
+        @PasswordHash, @SecurityStamp, @ConcurrencyStamp,
+        @FullName, 0, 0, 1, 0
+    );
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Identity_User_Update
+    @Id NVARCHAR(450),
+    @UserName NVARCHAR(256),
+    @NormalizedUserName NVARCHAR(256),
+    @Email NVARCHAR(256),
+    @NormalizedEmail NVARCHAR(256),
+    @EmailConfirmed BIT,
+    @PasswordHash NVARCHAR(MAX),
+    @SecurityStamp NVARCHAR(MAX),
+    @ConcurrencyStamp NVARCHAR(MAX),
+    @PhoneNumber NVARCHAR(MAX),
+    @PhoneNumberConfirmed BIT,
+    @TwoFactorEnabled BIT,
+    @LockoutEnd DATETIMEOFFSET,
+    @LockoutEnabled BIT,
+    @AccessFailedCount INT,
+    @FullName NVARCHAR(MAX)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    UPDATE dbo.AspNetUsers
+    SET
+        UserName = @UserName,
+        NormalizedUserName = @NormalizedUserName,
+        Email = @Email,
+        NormalizedEmail = @NormalizedEmail,
+        EmailConfirmed = @EmailConfirmed,
+        PasswordHash = @PasswordHash,
+        SecurityStamp = @SecurityStamp,
+        ConcurrencyStamp = @ConcurrencyStamp,
+        PhoneNumber = @PhoneNumber,
+        PhoneNumberConfirmed = @PhoneNumberConfirmed,
+        TwoFactorEnabled = @TwoFactorEnabled,
+        LockoutEnd = @LockoutEnd,
+        LockoutEnabled = @LockoutEnabled,
+        AccessFailedCount = @AccessFailedCount,
+        FullName = @FullName
+    WHERE Id = @Id;
+END;
+GO
+
+/* ==========================================
+   2. ROLE OPERATIONS
+   ========================================== */
+
+CREATE OR ALTER PROCEDURE dbo.usp_Identity_Role_GetById
+    @Id NVARCHAR(450)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT *
+    FROM dbo.AspNetRoles
+    WHERE Id = @Id;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Identity_Role_GetByNormalizedName
+    @NormalizedName NVARCHAR(256)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT *
+    FROM dbo.AspNetRoles
+    WHERE NormalizedName = @NormalizedName;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Identity_Role_Insert
+    @Id NVARCHAR(450),
+    @Name NVARCHAR(256),
+    @NormalizedName NVARCHAR(256),
+    @ConcurrencyStamp NVARCHAR(MAX)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    INSERT INTO dbo.AspNetRoles
+        (Id, Name, NormalizedName, ConcurrencyStamp)
+    VALUES
+        (@Id, @Name, @NormalizedName, @ConcurrencyStamp);
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Identity_Role_Update
+    @Id NVARCHAR(450),
+    @Name NVARCHAR(256),
+    @NormalizedName NVARCHAR(256),
+    @ConcurrencyStamp NVARCHAR(MAX)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    UPDATE dbo.AspNetRoles
+    SET
+        Name = @Name,
+        NormalizedName = @NormalizedName,
+        ConcurrencyStamp = @ConcurrencyStamp
+    WHERE Id = @Id;
+END;
+GO
+
+/* ==========================================
+   3. USER ROLE MAPPING
+   ========================================== */
+
+CREATE OR ALTER PROCEDURE dbo.usp_Identity_UserRole_Add
+    @UserId NVARCHAR(450),
+    @RoleId NVARCHAR(450)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM dbo.AspNetUserRoles
+        WHERE UserId = @UserId AND RoleId = @RoleId
+    )
+    BEGIN
+        INSERT INTO dbo.AspNetUserRoles (UserId, RoleId)
+        VALUES (@UserId, @RoleId);
+    END;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Identity_UserRole_Remove
+    @UserId NVARCHAR(450),
+    @RoleId NVARCHAR(450)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DELETE FROM dbo.AspNetUserRoles
+    WHERE UserId = @UserId AND RoleId = @RoleId;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Identity_UserRole_GetRoles
+    @UserId NVARCHAR(450)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT r.Name
+    FROM dbo.AspNetRoles r
+    INNER JOIN dbo.AspNetUserRoles ur
+        ON r.Id = ur.RoleId
+    WHERE ur.UserId = @UserId;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Identity_UserRole_IsInRole
+    @UserId NVARCHAR(450),
+    @NormalizedRoleName NVARCHAR(256)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT CAST(
+        CASE WHEN EXISTS
+        (
+            SELECT 1
+            FROM dbo.AspNetUserRoles ur
+            INNER JOIN dbo.AspNetRoles r
+                ON r.Id = ur.RoleId
+            WHERE ur.UserId = @UserId
+              AND r.NormalizedName = @NormalizedRoleName
+        )
+        THEN 1 ELSE 0 END
+    AS BIT) AS IsInRole;
+END;
+GO
+
+/* ==========================================
+   4. ROLE LOOKUP FOR A USER
+   ========================================== */
+
+CREATE OR ALTER PROCEDURE dbo.usp_Identity_UserRole_GetUsersInRole
+    @NormalizedRoleName NVARCHAR(256)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT u.*
+    FROM dbo.AspNetUsers u
+    INNER JOIN dbo.AspNetUserRoles ur
+        ON u.Id = ur.UserId
+    INNER JOIN dbo.AspNetRoles r
+        ON r.Id = ur.RoleId
+    WHERE r.NormalizedName = @NormalizedRoleName;
+END;
+GO
+
+SELECT name
+FROM sys.procedures
+WHERE name LIKE 'usp_Identity%'
+ORDER BY name;
+
+
+USE WorkSphereDB;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Identity_User_Delete
+    @Id NVARCHAR(450)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DELETE FROM dbo.AspNetUserRoles
+    WHERE UserId = @Id;
+
+    DELETE FROM dbo.AspNetUserClaims
+    WHERE UserId = @Id;
+
+    DELETE FROM dbo.AspNetUserLogins
+    WHERE UserId = @Id;
+
+    DELETE FROM dbo.AspNetUserTokens
+    WHERE UserId = @Id;
+
+    DELETE FROM dbo.AspNetUsers
+    WHERE Id = @Id;
+END;
+GO
+
+
+
+USE WorkSphereDB;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Identity_Role_Update
+    @Id NVARCHAR(450),
+    @Name NVARCHAR(256),
+    @NormalizedName NVARCHAR(256),
+    @ConcurrencyStamp NVARCHAR(MAX),
+    @OriginalConcurrencyStamp NVARCHAR(MAX)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    UPDATE dbo.AspNetRoles
+    SET Name = @Name,
+        NormalizedName = @NormalizedName,
+        ConcurrencyStamp = @ConcurrencyStamp
+    WHERE Id = @Id
+      AND (
+          ConcurrencyStamp = @OriginalConcurrencyStamp
+          OR (ConcurrencyStamp IS NULL AND @OriginalConcurrencyStamp IS NULL)
+      );
+
+    SELECT @@ROWCOUNT AS AffectedRows;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_Identity_Role_Delete
+    @Id NVARCHAR(450),
+    @ConcurrencyStamp NVARCHAR(MAX)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF EXISTS (
+        SELECT 1 FROM dbo.AspNetUserRoles WHERE RoleId = @Id
+    )
+    BEGIN
+        DELETE FROM dbo.AspNetUserRoles WHERE RoleId = @Id;
+    END;
+
+    DELETE FROM dbo.AspNetRoleClaims WHERE RoleId = @Id;
+
+    DELETE FROM dbo.AspNetRoles
+    WHERE Id = @Id
+      AND (
+          ConcurrencyStamp = @ConcurrencyStamp
+          OR (ConcurrencyStamp IS NULL AND @ConcurrencyStamp IS NULL)
+      );
+
+    SELECT @@ROWCOUNT AS AffectedRows;
+END;
+GO
+
+
+CREATE OR ALTER PROCEDURE dbo.usp_Identity_User_Update
+    @Id NVARCHAR(450),
+    @UserName NVARCHAR(256),
+    @NormalizedUserName NVARCHAR(256),
+    @Email NVARCHAR(256),
+    @NormalizedEmail NVARCHAR(256),
+    @EmailConfirmed BIT,
+    @PasswordHash NVARCHAR(MAX),
+    @SecurityStamp NVARCHAR(MAX),
+    @ConcurrencyStamp NVARCHAR(MAX),
+    @PhoneNumber NVARCHAR(MAX),
+    @PhoneNumberConfirmed BIT,
+    @TwoFactorEnabled BIT,
+    @LockoutEnd DATETIMEOFFSET,
+    @LockoutEnabled BIT,
+    @AccessFailedCount INT,
+    @FullName NVARCHAR(MAX),
+    @OriginalConcurrencyStamp NVARCHAR(MAX)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    UPDATE dbo.AspNetUsers
+    SET
+        UserName = @UserName,
+        NormalizedUserName = @NormalizedUserName,
+        Email = @Email,
+        NormalizedEmail = @NormalizedEmail,
+        EmailConfirmed = @EmailConfirmed,
+        PasswordHash = @PasswordHash,
+        SecurityStamp = @SecurityStamp,
+        ConcurrencyStamp = @ConcurrencyStamp,
+        PhoneNumber = @PhoneNumber,
+        PhoneNumberConfirmed = @PhoneNumberConfirmed,
+        TwoFactorEnabled = @TwoFactorEnabled,
+        LockoutEnd = @LockoutEnd,
+        LockoutEnabled = @LockoutEnabled,
+        AccessFailedCount = @AccessFailedCount,
+        FullName = @FullName
+    WHERE Id = @Id
+      AND (
+          ConcurrencyStamp = @OriginalConcurrencyStamp
+          OR (ConcurrencyStamp IS NULL AND @OriginalConcurrencyStamp IS NULL)
+      );
+
+    SELECT @@ROWCOUNT;
+END;
+GO
+
+
+CREATE OR ALTER PROCEDURE dbo.usp_Identity_Role_Delete
+    @Id NVARCHAR(450),
+    @ConcurrencyStamp NVARCHAR(MAX)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRANSACTION;
+
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM dbo.AspNetRoles
+        WHERE Id = @Id
+          AND (
+              ConcurrencyStamp = @ConcurrencyStamp
+              OR (ConcurrencyStamp IS NULL AND @ConcurrencyStamp IS NULL)
+          )
+    )
+    BEGIN
+        ROLLBACK TRANSACTION;
+        SELECT 0;
+        RETURN;
+    END;
+
+    DELETE FROM dbo.AspNetUserRoles WHERE RoleId = @Id;
+    DELETE FROM dbo.AspNetRoleClaims WHERE RoleId = @Id;
+    DELETE FROM dbo.AspNetRoles WHERE Id = @Id;
+
+    COMMIT TRANSACTION;
+
+    SELECT 1;
+END;
+GO
+
+USE WorkSphereDB;
+GO
+
+SELECT NormalizedUserName, COUNT(*) AS Total
+FROM dbo.AspNetUsers
+WHERE NormalizedUserName IS NOT NULL
+GROUP BY NormalizedUserName
+HAVING COUNT(*) > 1;
+
+SELECT NormalizedEmail, COUNT(*) AS Total
+FROM dbo.AspNetUsers
+WHERE NormalizedEmail IS NOT NULL
+GROUP BY NormalizedEmail
+HAVING COUNT(*) > 1;
+
+SELECT NormalizedName, COUNT(*) AS Total
+FROM dbo.AspNetRoles
+WHERE NormalizedName IS NOT NULL
+GROUP BY NormalizedName
+HAVING COUNT(*) > 1;
+
+CREATE UNIQUE INDEX UX_AspNetUsers_NormalizedUserName
+ON dbo.AspNetUsers(NormalizedUserName)
+WHERE NormalizedUserName IS NOT NULL;
+GO
+
+CREATE INDEX IX_AspNetUsers_NormalizedEmail
+ON dbo.AspNetUsers(NormalizedEmail);
+GO
+
+CREATE UNIQUE INDEX UX_AspNetRoles_NormalizedName
+ON dbo.AspNetRoles(NormalizedName)
+WHERE NormalizedName IS NOT NULL;
+GO
+
+USE WorkSphereDB;
+GO
+
+-- Check whether users have the correct roles
+SELECT
+    u.Id,
+    u.UserName,
+    u.Email,
+    r.Name AS RoleName,
+    r.NormalizedName
+FROM dbo.AspNetUsers u
+LEFT JOIN dbo.AspNetUserRoles ur
+    ON u.Id = ur.UserId
+LEFT JOIN dbo.AspNetRoles r
+    ON ur.RoleId = r.Id
+ORDER BY u.UserName;
+GO
+
+-- Check employee records
+SELECT * FROM dbo.Employees;
+GO
+
+-- Check intern records
+SELECT * FROM dbo.Interns;
+GO
+
+
+SELECT
+    TABLE_SCHEMA,
+    TABLE_NAME
+FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_TYPE = 'BASE TABLE'
+ORDER BY TABLE_NAME;
+GO
+USE WorkSphereDB;
+GO
+
+SELECT
+    name,
+    type_desc
+FROM sys.objects
+WHERE type IN ('P', 'V')
+ORDER BY type_desc, name;
+GO
+
+EXEC sp_help 'dbo.Persons';
+GO
+
+-- 2. Departments table
+EXEC sp_help 'dbo.Departments';
+GO
+
+-- 3. HR-to-person assignment table
+EXEC sp_help 'dbo.HRPersonAssignments';
+GO
+
+
+USE WorkSphereDB;
+GO
+
+EXEC sp_helptext 'dbo.sp_GetAllPersons';
+GO
+
+EXEC sp_helptext 'dbo.sp_GetPersonsForHR';
+GO
+
+EXEC sp_helptext 'dbo.sp_GetPersonById';
+GO
+
+EXEC sp_helptext 'dbo.sp_SearchPersons';
+GO
+
+
+SELECT
+    PersonType,
+    COUNT(*) AS TotalPeople
+FROM dbo.Persons
+GROUP BY PersonType;
+GO
