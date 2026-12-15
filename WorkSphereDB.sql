@@ -198,9 +198,23 @@ SELECT
     Email,
     PasswordHash
 FROM AspNetUsers
-WHERE Email = 'admin@worksphere.local';
+WHERE Email = 'hr@worksphere.local';
+
+SELECT UserName, Email, AccessFailedCount,
+       LockoutEnabled, LockoutEnd
+FROM dbo.AspNetUsers
+WHERE Email = 'hr@worksphere.local';
 
 
+SELECT
+    UserName,
+    Email,
+    AccessFailedCount,
+    LockoutEnabled,
+    LockoutEnd,
+    EmailConfirmed
+FROM dbo.AspNetUsers
+WHERE Email = 'hr@worksphere.local';
 
 CREATE OR ALTER PROCEDURE sp_UpdatePerson
     @PersonId INT,
@@ -409,6 +423,26 @@ EXEC sp_AssignPersonToHR
 EXEC sp_AssignPersonToHR
     @HRUserId = 'PASTE_HR_ID_HERE',
     @PersonId = 3;
+
+
+    SELECT
+    Id,
+    UserName,
+    Email,
+    EmailConfirmed
+FROM AspNetUsers
+WHERE UserName LIKE '%hr%'
+   OR Email LIKE '%hr%';
+
+
+
+SELECT
+    name AS DatabaseName,
+    is_encrypted
+FROM sys.databases
+WHERE name = 'WorkSphereDB';
+
+
 
 
 USE WorkSphereDB;

@@ -48,13 +48,6 @@
         </div>
     </div>
 
-    <div class="col-md-4">
-        <div class="info-card">
-            <span class="card-label">AUTHENTICATION</span>
-            <h4>Identity</h4>
-            <p>ASP.NET Core Identity enabled.</p>
-        </div>
-    </div>
 </div>
 
 <h5 class="section-title">Available Features</h5>
@@ -89,29 +82,7 @@
             </a>
         </div>
 
-        <div class="workspace-item">
-            <div>
-                <strong>User and Role Management</strong>
-                <p>Manage application users and their permissions.</p>
-            </div>
-            <span class="permission-badge">Full access</span>
-        </div>
 
-        <div class="workspace-item">
-            <div>
-                <strong>Department Management</strong>
-                <p>Manage organizational departments.</p>
-            </div>
-            <span class="permission-badge">Full access</span>
-        </div>
-
-        <div class="workspace-item">
-            <div>
-                <strong>Resume and Audit Management</strong>
-                <p>Manage resumes and review audit records.</p>
-            </div>
-            <span class="permission-badge">Full access</span>
-        </div>
     }
     else if (isHR)
     {
@@ -141,20 +112,14 @@
             </a>
         </div>
 
-        <div class="workspace-item">
-            <div>
-                <strong>Administration</strong>
-                <p>User, role, department and audit management.</p>
-            </div>
-            <span class="restricted-badge">Restricted</span>
-        </div>
+       
     }
     else if (isViewer)
     {
         <div class="workspace-item">
             <div>
                 <strong>Employee Records</strong>
-                <p>View permitted employee records.</p>
+                <p>View employee records.</p>
             </div>
             <a asp-controller="People"
                asp-action="Index"
@@ -167,7 +132,7 @@
         <div class="workspace-item">
             <div>
                 <strong>Intern Records</strong>
-                <p>View permitted intern records.</p>
+                <p>View intern records.</p>
             </div>
             <a asp-controller="People"
                asp-action="Index"
@@ -177,13 +142,6 @@
             </a>
         </div>
 
-        <div class="workspace-item">
-            <div>
-                <strong>Record Modification</strong>
-                <p>Adding, editing and deleting records are restricted.</p>
-            </div>
-            <span class="restricted-badge">Read only</span>
-        </div>
     }
     else
     {

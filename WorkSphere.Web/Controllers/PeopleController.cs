@@ -23,36 +23,10 @@ namespace WorkSphere.Web.Controllers
         }
 
         // ADMIN, HR AND VIEWER: View employee/intern records
+
+        // ADMIN, HR AND VIEWER: View employee/intern records
         [Authorize(Roles = "Admin,HR,Viewer")]
-        public async Task<IActionResult> Index(string type = "Employee")
-        {
-            IEnumerable<Person> people;
 
-            if (User.IsInRole("Admin"))
-            {
-                people = await _personRepository.GetAllAsync();
-            }
-            else if (User.IsInRole("HR"))
-            {
-                var hrUserId = User.FindFirst(
-                    System.Security.Claims.ClaimTypes.NameIdentifier
-                )?.Value;
-
-                if (string.IsNullOrEmpty(hrUserId))
-                    return Forbid();
-
-                people = await _personRepository.GetByHRAsync(hrUserId);
-            }
-            else
-            {
-                return Forbid();
-            }
-
-            people = people.Where(p =>
-                p.PersonType.Equals(type, StringComparison.OrdinalIgnoreCase));
-
-            return View(people);
-        }
 
         // ADMIN, HR AND VIEWER: View individual record
         [Authorize(Roles = "Admin,HR,Viewer")]
